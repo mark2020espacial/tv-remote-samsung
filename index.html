@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Control Remoto TV</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg: #0d0d0f;
+    --panel: #17181c;
+    --btn: #1f2126;
+    --btn-hi: #2a2c33;
+    --btn-press: #14151a;
+    --edge: #303239;
+    --text: #e9e9ec;
+    --text-dim: #85868f;
+    --amber: #ffb454;
+    --amber-dim: #6b5230;
+    --blue: #4da8ff;
+    --danger: #ff5c5c;
+    --ring-size: 78px;
+  }
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{
+    margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    height:100%; overscroll-behavior:none; user-select:none;
+  }
+  body{
+    display:flex; flex-direction:column; align-items:center;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    min-height:100vh;
+  }
+  .topbar{
+    width:100%; max-width:420px; display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 10px;
+  }
+  .status{
+    display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-dim);
+    letter-spacing:.02em;
+  }
+  .dot{ width:8px; height:8px; border-radius:50%; background:var(--danger); flex:none; }
+  .dot.on{ background:#5fd97a; box-shadow:0 0 8px #5fd97a88; }
+  .dot.connecting{ background:var(--amber); animation:pulse 1s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.25;} }
+  .gear{
+    width:34px;height:34px;border-radius:50%;background:var(--panel);border:1px solid var(--edge);
+    display:flex;align-items:center;justify-content:center; font-size:16px; color:var(--text-dim);
+  }
+
+  .remote{
+    width:100%; max-width:340px; background:linear-gradient(180deg,#1a1b1f,#131418);
+    border:1px solid var(--edge); border-radius:34px; padding:22px 18px 26px;
+    box-shadow: 0 20px 40px -20px #000, inset 0 1px 0 #ffffff08;
+  }
+
+  .row{ display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:16px; }
+
+  .power-wrap{ display:flex; justify-content:center; margin-bottom:18px; position:relative; }
+  .power{
+    width:var(--ring-size); height:var(--ring-size); border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #2a2c33, #1a1b1f 70%);
+    border:1px solid var(--edge); color:var(--amber);
+    display:flex; align-items:center; justify-content:center; font-size:26px;
+    box-shadow: 0 6px 14px -6px #000, inset 0 1px 0 #ffffff10;
+  }
+  .power.connecting{ animation: breathe 1.4s ease-in-out infinite; }
+  @keyframes breathe{
+    0%,100%{ box-shadow: 0 0 0 0 #ffb45455, 0 6px 14px -6px #000; }
+    50%{ box-shadow: 0 0 0 10px #ffb45400, 0 6px 14px -6px #000; }
+  }
+  .power:active{ transform: scale(.94); background: radial-gradient(circle at 35% 30%, #22242a, var(--btn-press) 70%); }
+
+  button{ font-family:inherit; border:none; color:var(--text); background:none; }
+
+  .pill{
+    height:46px; border-radius:23px; background:var(--btn); border:1px solid var(--edge);
+    display:flex; align-items:center; justify-content:center; font-size:12.5px; letter-spacing:.03em;
+    color:var(--text-dim); flex:1;
+  }
+  .pill:active{ background:var(--btn-press); color:var(--text); }
+
+  .circle{
+    width:52px; height:52px; border-radius:50%; background:var(--btn); border:1px solid var(--edge);
+    display:flex; align-items:center; justify-content:center; font-size:15px;
+  }
+  .circle:active{ background:var(--btn-press); }
+
+  .dpad{
+    position:relative; width:190px; height:190px; margin:6px auto 20px;
+    border-radius:50%; background:radial-gradient(circle at 40% 35%, #23252b, #191a1e 72%);
+    border:1px solid var(--edge);
+  }
+  .dpad button{
+    position:absolute; display:flex; align-items:center; justify-content:center;
+    color:var(--text-dim); font-size:20px; width:64px; height:64px;
+  }
+  .dpad button:active{ color:var(--blue); }
+  .d-up{ top:6px; left:63px; }
+  .d-down{ bottom:6px; left:63px; }
+  .d-left{ left:6px; top:63px; }
+  .d-right{ right:6px; top:63px; }
+  .d-ok{
+    top:63px; left:63px; width:64px; height:64px; border-radius:50%;
+    background:linear-gradient(180deg,#2c2e35,#202127); border:1px solid #3a3c44;
+    color:var(--text); font-size:13px; font-weight:600; letter-spacing:.05em;
+  }
+  .d-ok:active{ background:var(--btn-press); }
+
+  .vol-row{ display:flex; gap:12px; margin-bottom:14px; }
+  .rocker{
+    flex:1; background:var(--btn); border:1px solid var(--edge); border-radius:16px;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  .rocker button{ flex:1; padding:12px 0; font-size:16px; color:var(--text-dim); }
+  .rocker button:active{ background:var(--btn-press); color:var(--text); }
+  .rocker .mid{ font-size:11px; letter-spacing:.05em; padding:6px 0; border-top:1px solid var(--edge); border-bottom:1px solid var(--edge); }
+
+  .media-row{ display:flex; gap:10px; margin-bottom:16px; }
+
+  .numpad{ display:none; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .numpad.open{ display:grid; }
+  .numpad button{
+    height:46px; border-radius:12px; background:var(--btn); border:1px solid var(--edge); font-size:16px;
+  }
+  .numpad button:active{ background:var(--btn-press); }
+
+  .toggle-num{ text-align:center; color:var(--text-dim); font-size:12px; margin-bottom:14px; letter-spacing:.03em; }
+
+  /* Setup screen */
+  .setup{
+    width:100%; max-width:340px; background:var(--panel); border:1px solid var(--edge);
+    border-radius:24px; padding:26px 22px; margin-top:8vh;
+  }
+  .setup h1{ font-size:19px; margin:0 0 6px; }
+  .setup p{ color:var(--text-dim); font-size:13.5px; line-height:1.5; margin:0 0 20px; }
+  .setup label{ font-size:12px; color:var(--text-dim); letter-spacing:.03em; }
+  .setup input[type=text]{
+    width:100%; background:var(--btn); border:1px solid var(--edge); border-radius:12px;
+    padding:13px 14px; color:var(--text); font-size:16px; margin:8px 0 16px; font-family:inherit;
+  }
+  .setup input[type=text]:focus{ outline:none; border-color:var(--blue); }
+  .checkline{ display:flex; align-items:center; gap:8px; margin-bottom:18px; font-size:13px; color:var(--text-dim); }
+  .connect-btn{
+    width:100%; background:var(--amber); color:#211404; font-weight:600; font-size:15px;
+    padding:14px; border-radius:14px;
+  }
+  .connect-btn:active{ background:#e6a24c; }
+  .connect-btn:disabled{ opacity:.5; }
+  .setup-status{ margin-top:14px; font-size:12.5px; color:var(--text-dim); text-align:center; min-height:18px; }
+  .link{ color:var(--blue); text-decoration:underline; }
+  .hidden{ display:none !important; }
+  .back-link{ text-align:center; margin-top:14px; }
+  .back-link button{ color:var(--text-dim); font-size:12.5px; text-decoration:underline; }
+</style>
+</head>
+<body>
+
+  <div id="setupScreen" class="setup">
+    <h1>Control Remoto</h1>
+    <p>Ingresá la IP local de tu Smart TV Samsung (Ajustes → General → Red → Estado de la red, en el TV).</p>
+    <label for="ipInput">IP del TV</label>
+    <input id="ipInput" type="text" inputmode="decimal" placeholder="192.168.0.XX" autocomplete="off">
+    <div class="checkline">
+      <input type="checkbox" id="wssToggle" style="width:16px;height:16px;">
+      <label for="wssToggle" style="margin:0;">Conexión segura (wss, puerto 8002)</label>
+    </div>
+    <button class="connect-btn" id="connectBtn">Conectar</button>
+    <div class="setup-status" id="setupStatus"></div>
+  </div>
+
+  <div id="remoteScreen" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+    <div class="topbar">
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Desconectado</span></div>
+      <button class="gear" id="settingsBtn">⚙</button>
+    </div>
+
+    <div class="remote">
+      <div class="power-wrap">
+        <button class="power" id="powerBtn">⏻</button>
+      </div>
+
+      <div class="row">
+        <button class="pill" data-key="KEY_SOURCE">Fuente</button>
+        <button class="pill" data-key="KEY_MENU">Menú</button>
+        <button class="pill" data-key="KEY_HOME">Home</button>
+      </div>
+
+      <div class="dpad">
+        <button class="d-up" data-key="KEY_UP">▲</button>
+        <button class="d-left" data-key="KEY_LEFT">◀</button>
+        <button class="d-ok" data-key="KEY_ENTER">OK</button>
+        <button class="d-right" data-key="KEY_RIGHT">▶</button>
+        <button class="d-down" data-key="KEY_DOWN">▼</button>
+      </div>
+
+      <div class="row">
+        <button class="circle" data-key="KEY_RETURN">↩</button>
+        <button class="circle" data-key="KEY_GUIDE">☰</button>
+        <button class="circle" data-key="KEY_MUTE">🔇</button>
+      </div>
+
+      <div class="vol-row">
+        <div class="rocker">
+          <button data-key="KEY_VOLUP">＋</button>
+          <div class="mid">VOL</div>
+          <button data-key="KEY_VOLDOWN">－</button>
+        </div>
+        <div class="rocker">
+          <button data-key="KEY_CHUP">＋</button>
+          <div class="mid">CH</div>
+          <button data-key="KEY_CHDOWN">－</button>
+        </div>
+      </div>
+
+      <div class="toggle-num" id="numToggle">Mostrar teclado numérico ▾</div>
+      <div class="numpad" id="numpad">
+        <button data-key="KEY_1">1</button><button data-key="KEY_2">2</button><button data-key="KEY_3">3</button>
+        <button data-key="KEY_4">4</button><button data-key="KEY_5">5</button><button data-key="KEY_6">6</button>
+        <button data-key="KEY_7">7</button><button data-key="KEY_8">8</button><button data-key="KEY_9">9</button>
+        <button data-key="KEY_PRECH">⤺</button><button data-key="KEY_0">0</button><button data-key="KEY_CH_LIST">📺</button>
+      </div>
+
+      <div class="media-row">
+        <button class="circle" data-key="KEY_REWIND">⏪</button>
+        <button class="circle" data-key="KEY_PLAY">⏵</button>
+        <button class="circle" data-key="KEY_PAUSE">⏸</button>
+        <button class="circle" data-key="KEY_FF">⏩</button>
+      </div>
+    </div>
+
+    <div class="back-link"><button id="forgetBtn">Cambiar de TV</button></div>
+  </div>
+
+<script>
+const $ = (s)=>document.querySelector(s);
+const setupScreen = $('#setupScreen');
+const remoteScreen = $('#remoteScreen');
+const ipInput = $('#ipInput');
+const wssToggle = $('#wssToggle');
+const connectBtn = $('#connectBtn');
+const setupStatus = $('#setupStatus');
+const statusDot = $('#statusDot');
+const statusText = $('#statusText');
+const powerBtn = $('#powerBtn');
+
+let ws = null;
+let currentIp = localStorage.getItem('tv_ip') || '';
+let currentToken = null;
+
+function appNameB64(){
+  return btoa('Control Remoto Web');
+}
+
+function wsUrlFor(ip, secure){
+  const name = appNameB64();
+  if(secure){
+    const token = localStorage.getItem('tv_token_'+ip) || '';
+    return `wss://${ip}:8002/api/v2/channels/samsung.remote.control?name=${name}${token ? '&token='+token : ''}`;
+  }
+  return `ws://${ip}:8001/api/v2/channels/samsung.remote.control?name=${name}`;
+}
+
+function setStatus(state, text){
+  statusDot.className = 'dot ' + state;
+  statusText.textContent = text;
+  powerBtn.classList.toggle('connecting', state==='connecting');
+}
+
+function connect(ip, secure, silent){
+  currentIp = ip;
+  localStorage.setItem('tv_ip', ip);
+  localStorage.setItem('tv_secure', secure ? '1' : '0');
+  if(ws){ try{ ws.close(); }catch(e){} }
+
+  if(!silent){ setupStatus.textContent = 'Conectando…'; connectBtn.disabled = true; }
+  setStatus('connecting', 'Conectando…');
+
+  const url = wsUrlFor(ip, secure);
+  try{
+    ws = new WebSocket(url);
+  }catch(e){
+    onFail(secure, silent);
+    return;
+  }
+
+  const timeout = setTimeout(()=>{
+    if(ws && ws.readyState !== WebSocket.OPEN){ ws.close(); onFail(secure, silent); }
+  }, 6000);
+
+  ws.onopen = ()=>{
+    clearTimeout(timeout);
+  };
+
+  ws.onmessage = (event)=>{
+    let data;
+    try{ data = JSON.parse(event.data); }catch(e){ return; }
+    if(data.event === 'ms.channel.connect'){
+      clearTimeout(timeout);
+      if(data.data && data.data.token){
+        currentToken = data.data.token;
+        localStorage.setItem('tv_token_'+ip, currentToken);
+      }
+      setStatus('on', ip);
+      showRemote();
+      if(!silent){ connectBtn.disabled = false; }
+    } else if(data.event === 'ms.channel.unauthorized'){
+      clearTimeout(timeout);
+      setStatus('', 'Rechazado por el TV');
+      if(!silent){ setupStatus.textContent = 'El TV rechazó la conexión. Intentá de nuevo y aceptá el mensaje en la pantalla del TV.'; connectBtn.disabled = false; }
+    }
+  };
+
+  ws.onerror = ()=>{ clearTimeout(timeout); };
+
+  ws.onclose = ()=>{
+    clearTimeout(timeout);
+    if(statusDot.classList.contains('on')){
+      setStatus('', 'Desconectado');
+    } else {
+      onFail(secure, silent);
+    }
+  };
+}
+
+function onFail(secure, silent){
+  if(!secure){
+    // fallback automático a wss:8002
+    connect(currentIp, true, silent);
+    return;
+  }
+  setStatus('', 'No se pudo conectar');
+  if(!silent){
+    connectBtn.disabled = false;
+    setupStatus.innerHTML = 'No se pudo conectar. Si tu TV es 2019 o más nuevo, abrí <span class="link">https://'+currentIp+':8002</span> una vez en este navegador para aceptar el certificado del TV, y volvé a intentar.';
+  }
+}
+
+function sendKey(key){
+  if(!ws || ws.readyState !== WebSocket.OPEN){
+    setStatus('', 'Sin conexión');
+    return;
+  }
+  ws.send(JSON.stringify({
+    method: 'ms.remote.control',
+    params: { Cmd: 'Click', DataOfCmd: key, Option:'false', TypeOfRemote:'SendRemoteKey' }
+  }));
+}
+
+function showRemote(){
+  setupScreen.classList.add('hidden');
+  remoteScreen.classList.remove('hidden');
+}
+function showSetup(){
+  remoteScreen.classList.add('hidden');
+  setupScreen.classList.remove('hidden');
+  ipInput.value = currentIp;
+}
+
+connectBtn.addEventListener('click', ()=>{
+  const ip = ipInput.value.trim();
+  if(!ip){ setupStatus.textContent = 'Ingresá la IP del TV.'; return; }
+  connect(ip, wssToggle.checked, false);
+});
+
+$('#settingsBtn').addEventListener('click', showSetup);
+$('#forgetBtn').addEventListener('click', ()=>{
+  if(ws) try{ ws.close(); }catch(e){}
+  showSetup();
+});
+
+document.querySelectorAll('[data-key]').forEach(btn=>{
+  btn.addEventListener('click', ()=> sendKey(btn.dataset.key));
+});
+
+powerBtn.addEventListener('click', ()=> sendKey('KEY_POWER'));
+
+$('#numToggle').addEventListener('click', ()=>{
+  const np = $('#numpad');
+  np.classList.toggle('open');
+  $('#numToggle').textContent = np.classList.contains('open') ? 'Ocultar teclado numérico ▴' : 'Mostrar teclado numérico ▾';
+});
+
+// Auto-conectar si ya conocemos el TV
+window.addEventListener('load', ()=>{
+  if(currentIp){
+    ipInput.value = currentIp;
+    const secure = localStorage.getItem('tv_secure') === '1';
+    wssToggle.checked = secure;
+    connect(currentIp, secure, true);
+  }
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+});
+</script>
+</body>
+</html>
